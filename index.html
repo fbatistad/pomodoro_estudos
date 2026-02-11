@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Estudo Diário - Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --md-sys-color-primary: #191970;
+            --md-sys-color-on-primary: #ffffff;
+            --md-sys-color-surface: #f0f2f7; 
+            --md-sys-color-outline: #74777f;
+            --md-sys-color-surface-variant: #e1e2ec;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body, html {
+            font-family: 'Google Sans', sans-serif;
+            background-color: var(--md-sys-color-surface);
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            width: 100%;
+            overflow: hidden; 
+            display: flex;
+            color: #1a1c1e;
+        }
+
+        .app-container {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            padding: 16px;
+        }
+
+        .main-content {
+            display: flex;
+            flex-direction: column;
+            flex-grow: 1;
+            gap: 24px;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .header-section {
+            flex-shrink: 0;
+            text-align: center;
+            width: 100%;
+        }
+
+        .circle-section {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-shrink: 0;
+        }
+
+        .liquid-container {
+            width: 160px;
+            height: 160px;
+            position: relative;
+            background: #ffffff;
+            border-radius: 50%;
+            border: 6px solid var(--md-sys-color-primary);
+            overflow: hidden;
+            box-shadow: 0 10px 25px rgba(25, 25, 112, 0.2);
+            mask-image: radial-gradient(white, black);
+        }
+
+        .water {
+            position: absolute;
+            left: 0;
+            top: 100%; 
+            width: 100%;
+            height: 120%;
+            background: var(--md-sys-color-primary);
+            transition: top 1.2s cubic-bezier(0.23, 1, 0.32, 1);
+        }
+
+        .water::before, .water::after {
+            content: "";
+            position: absolute;
+            width: 320px;
+            height: 320px;
+            top: 0;
+            left: 50%;
+            background: #ffffff;
+            border-radius: 42%;
+            transform: translate(-50%, -96%);
+            animation: rotate 7s linear infinite;
+            z-index: 1;
+            opacity: 1;
+            transition: opacity 0.5s ease, transform 1s ease;
+        }
+
+        .water::after {
+            border-radius: 38%;
+            background: rgba(255, 255, 255, 0.4);
+            animation: rotate 10s linear infinite;
+            z-index: 2;
+        }
+
+        .water.is-full::before, .water.is-full::after {
+            opacity: 0;
+            transform: translate(-50%, -130%);
+        }
+
+        @keyframes rotate {
+            from { transform: translate(-50%, -96%) rotate(0deg); }
+            to { transform: translate(-50%, -96%) rotate(360deg); }
+        }
+
+        /* Estrelas Dinâmicas */
+        .stars-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            transition: opacity 1s ease-in-out;
+            pointer-events: none;
+            z-index: 5;
+        }
+
+        .is-full .stars-container {
+            opacity: 1;
+        }
+
+        .star {
+            position: absolute;
+            background: white;
+            clip-path: polygon(50% 0%, 61% 35%, 100% 50%, 61% 65%, 50% 100%, 39% 65%, 0% 50%, 39% 35%);
+            filter: drop-shadow(0 0 4px white);
+            animation: twinkle-respawn var(--duration) ease-in-out forwards;
+        }
+
+        @keyframes twinkle-respawn {
+            0% { opacity: 0; transform: scale(0.2) rotate(0deg); }
+            50% { opacity: 1; transform: scale(1.2) rotate(90deg); }
+            100% { opacity: 0; transform: scale(0.2) rotate(180deg); }
+        }
+
+        .grid-section {
+            width: 100%;
+            max-width: 360px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .grid-pomodoros {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            width: 100%;
+        }
+
+        .checkbox-wrapper {
+            position: relative;
+            width: 100%;
+            padding-top: 100%;
+        }
+
+        .pomodoro-checkbox {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            appearance: none;
+            border: 2px solid var(--md-sys-color-outline);
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: white;
+        }
+
+        .pomodoro-checkbox:checked {
+            background-color: var(--md-sys-color-primary);
+            border-color: var(--md-sys-color-primary);
+        }
+
+        .pomodoro-checkbox::after {
+            content: attr(data-index);
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--md-sys-color-outline);
+        }
+
+        .pomodoro-checkbox:checked::after {
+            color: white;
+        }
+
+        .icon-btn {
+            background-color: var(--md-sys-color-primary);
+            color: white;
+            border-radius: 16px;
+            height: 52px;
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: none;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .icon-btn.secondary {
+            background-color: var(--md-sys-color-surface-variant);
+            color: var(--md-sys-color-primary);
+            box-shadow: none;
+        }
+
+        #history-modal {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            padding: 16px;
+        }
+
+        .modal-content {
+            background: #ffffff;
+            border-radius: 28px;
+            width: 100%;
+            max-width: 400px;
+            padding: 24px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        <div class="header-section">
+            <h1 class="text-xl font-bold text-[#191970]">Estudo Diário</h1>
+            <p id="date-display" class="text-[10px] text-gray-500 uppercase tracking-[0.2em] font-medium"></p>
+        </div>
+
+        <div class="main-content">
+            <div class="circle-section">
+                <div class="liquid-container">
+                    <div id="liquid-fill" class="water">
+                        <div class="stars-container" id="stars-container"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid-section">
+                <div class="grid-pomodoros" id="grid"></div>
+                
+                <div class="flex gap-3">
+                    <button class="icon-btn" id="completeBtn">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                    </button>
+                    <button class="icon-btn secondary" id="viewHistoryBtn">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20v-6M6 20V10M18 20V4"/></svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="history-modal">
+        <div class="modal-content">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-lg font-bold text-[#191970]">Histórico</h2>
+                <button id="closeHistoryBtn" class="p-2 text-xl">✕</button>
+            </div>
+            <div style="height: 160px;">
+                <canvas id="historyChart"></canvas>
+            </div>
+            <div id="history-list" class="mt-4 text-sm max-h-[30vh] overflow-y-auto"></div>
+        </div>
+    </div>
+
+    <script>
+        const totalSessions = 8;
+        const grid = document.getElementById('grid');
+        const liquidFill = document.getElementById('liquid-fill');
+        const starsContainer = document.getElementById('stars-container');
+        const completeBtn = document.getElementById('completeBtn');
+        const viewHistoryBtn = document.getElementById('viewHistoryBtn');
+        const closeHistoryBtn = document.getElementById('closeHistoryBtn');
+        const historyModal = document.getElementById('history-modal');
+        const historyList = document.getElementById('history-list');
+        const dateDisplay = document.getElementById('date-display');
+
+        let state = JSON.parse(localStorage.getItem('study_state')) || Array(totalSessions).fill(false);
+        let history = JSON.parse(localStorage.getItem('study_history_v3')) || {};
+        let starInterval = null;
+
+        function getTodayString() {
+            const now = new Date();
+            return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        }
+
+        function checkDailyReset() {
+            const today = getTodayString();
+            const lastDate = localStorage.getItem('study_date');
+            if (lastDate && lastDate !== today) {
+                history[lastDate] = state.filter(v => v).length;
+                localStorage.setItem('study_history_v3', JSON.stringify(history));
+                state = Array(totalSessions).fill(false);
+                save();
+            }
+            localStorage.setItem('study_date', today);
+        }
+
+        function createOneStar() {
+            if (!liquidFill.classList.contains('is-full')) return;
+
+            const star = document.createElement('div');
+            star.className = 'star';
+            
+            const size = Math.random() * 7 + 4;
+            const top = Math.random() * 85 + 5;
+            const left = Math.random() * 85 + 5;
+            const duration = Math.random() * 1.5 + 1; // Entre 1s e 2.5s
+            
+            star.style.width = `${size}px`;
+            star.style.height = `${size}px`;
+            star.style.top = `${top}%`;
+            star.style.left = `${left}%`;
+            star.style.setProperty('--duration', `${duration}s`);
+            
+            starsContainer.appendChild(star);
+            
+            // Remove a estrela após a animação e cria outra
+            setTimeout(() => {
+                star.remove();
+                if (liquidFill.classList.contains('is-full')) {
+                    createOneStar();
+                }
+            }, duration * 1000);
+        }
+
+        function manageStarCycle() {
+            const isFull = state.filter(v => v).length === totalSessions;
+            if (isFull && !starInterval) {
+                starsContainer.innerHTML = '';
+                // Inicia 10 estrelas iniciais em tempos diferentes
+                for(let i=0; i<10; i++) {
+                    setTimeout(() => createOneStar(), i * 300);
+                }
+                starInterval = true;
+            } else if (!isFull) {
+                starsContainer.innerHTML = '';
+                starInterval = null;
+            }
+        }
+
+        function init() {
+            checkDailyReset();
+            dateDisplay.innerText = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+            grid.innerHTML = '';
+            state.forEach((checked, i) => {
+                const wrapper = document.createElement('div');
+                wrapper.className = 'checkbox-wrapper';
+                const cb = document.createElement('input');
+                cb.type = 'checkbox';
+                cb.className = 'pomodoro-checkbox';
+                cb.checked = checked;
+                cb.dataset.index = i + 1;
+                cb.onclick = () => {
+                    state[i] = !state[i];
+                    save();
+                    updateLiquid();
+                    if (state[i]) triggerConfetti();
+                };
+                wrapper.appendChild(cb);
+                grid.appendChild(wrapper);
+            });
+            updateLiquid();
+        }
+
+        function updateLiquid() {
+            const count = state.filter(v => v).length;
+            const percentage = (count / totalSessions) * 100;
+            
+            if (count === totalSessions) {
+                liquidFill.style.top = `-5%`;
+                liquidFill.classList.add('is-full');
+            } else {
+                liquidFill.style.top = `${100 - percentage}%`;
+                liquidFill.classList.remove('is-full');
+            }
+
+            manageStarCycle();
+            history[getTodayString()] = count;
+            localStorage.setItem('study_history_v3', JSON.stringify(history));
+        }
+
+        function save() {
+            localStorage.setItem('study_state', JSON.stringify(state));
+        }
+
+        function triggerConfetti() {
+            confetti({ 
+                particleCount: 30, spread: 40, origin: { y: 0.8 }, 
+                colors: ['#191970', '#ffffff', '#c5a059'] 
+            });
+        }
+
+        let chartInstance = null;
+        function renderHistory() {
+            historyList.innerHTML = '';
+            const dates = Object.keys(history).sort().reverse();
+            dates.forEach(date => {
+                const dateObj = new Date(date + 'T12:00:00');
+                const item = document.createElement('div');
+                item.className = 'flex justify-between py-2 border-b border-gray-50';
+                item.innerHTML = `
+                    <span>${dateObj.toLocaleDateString('pt-BR', {day:'2-digit', month:'2-digit'})}</span>
+                    <span class="font-bold text-[#191970]">${history[date]} sessões</span>
+                `;
+                historyList.appendChild(item);
+            });
+
+            const ctx = document.getElementById('historyChart').getContext('2d');
+            if (chartInstance) chartInstance.destroy();
+            const recent = dates.slice(0, 7).reverse();
+            chartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: recent.map(d => d.split('-')[2] + '/' + d.split('-')[1]),
+                    datasets: [{ 
+                        data: recent.map(d => history[d]), 
+                        backgroundColor: '#191970', borderRadius: 4 
+                    }]
+                },
+                options: { 
+                    responsive: true, maintainAspectRatio: false, 
+                    scales: { y: { display: false, max: totalSessions }, x: { grid: { display: false } } }, 
+                    plugins: { legend: { display: false } } 
+                }
+            });
+        }
+
+        completeBtn.onclick = () => {
+            const idx = state.indexOf(false);
+            if (idx !== -1) {
+                state[idx] = true;
+                save();
+                init();
+                triggerConfetti();
+            }
+        };
+
+        viewHistoryBtn.onclick = () => { renderHistory(); historyModal.style.display = 'flex'; };
+        closeHistoryBtn.onclick = () => { historyModal.style.display = 'none'; };
+        init();
+    </script>
+</body>
+</html>
